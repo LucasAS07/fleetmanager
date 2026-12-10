@@ -1,0 +1,63 @@
+
+name: FleetManager API - CI
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'backend/api/fleetmanager/**'
+      - '.github/workflows/api-ci.yml'
+
+  push:
+    branches:
+      - main
+    paths:
+      - 'backend/api/fleetmanager/**'
+      - '.github/workflows/api-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and Test API
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: fleetmanager
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fleetmanager"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: backend/api/fleetmanager
+
+    env:
+      USER_DATABASE: postgres
+      PASSWORD_DATABASE: ${{ secrets.CI_POSTGRES_PASSWORD }}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/fleetmanager
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Build and run tests
+        run: bash ./mvnw --batch-mode clean verify
